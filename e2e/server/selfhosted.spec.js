@@ -73,3 +73,28 @@ test('сервер віддає безпечні заголовки й прав�
   expect((await request.get(asset)).headers()['cache-control']).toContain('immutable');
   expect((await request.get('api/health')).status()).toBe(200);
 });
+
+test('service worker не кешує API: другий тест поспіль теж зберігається', async ({ page, request }) => {
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await expect(page.locator('#server-name')).toContainText('Власний сервер');
+
+  const before = (await (await request.get('api/results/stats')).json()).count;
+  for (const name of ['Старт', 'Ще раз']) {
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/results') && r.request().method() === 'POST');
+    await page.getByRole('button', { name }).click();
+    // Раніше одноразовий токен брався з кешу, і другий результат отримував 403
+    expect((await saved).status()).toBe(201);
+    await expect(page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+  }
+  expect((await (await request.get('api/results/stats')).json()).count).toBe(before + 2);
+
+  const cachedApi = await page.evaluate(async () => {
+    const urls = [];
+    for (const key of await caches.keys()) {
+      for (const req of await (await caches.open(key)).keys()) urls.push(new URL(req.url).pathname);
+    }
+    return urls.filter((path) => path.startsWith('/api/'));
+  });
+  expect(cachedApi).toEqual([]);
+});

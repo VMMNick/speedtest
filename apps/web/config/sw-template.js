@@ -6,11 +6,14 @@
  * Стратегії:
  *  • навігація (HTML) — network-first, при офлайні — кешований index.html;
  *  • власні статичні файли — cache-first (імена з хешем, тож не застарівають);
+ *  • власний API (/api/…) — НЕ перехоплюється: токени одноразові, аналітика свіжа,
+ *    а ping/download мають міряти мережу, а не кеш;
  *  • speed.cloudflare.com та інші сторонні запити — НЕ перехоплюються:
  *    вимірювання завжди йдуть у мережу і ніколи не кешуються.
  */
 const CACHE = `speedtest-${VERSION}`;
 const scopeUrl = (path) => new URL(path, self.registration.scope).toString();
+const API_PREFIX = scopeUrl('api/');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map(scopeUrl))));
@@ -37,6 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // вимірювання — завжди мережа
+  if (req.url.startsWith(API_PREFIX)) return; // Cache API ігнорує no-store, тож API не чіпаємо зовсім
 
   if (req.mode === 'navigate') {
     event.respondWith(
