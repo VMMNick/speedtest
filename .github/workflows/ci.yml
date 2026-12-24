@@ -210,7 +210,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U speedtest" --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: redis:8-alpine
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
@@ -292,7 +292,7 @@ jobs:
 
   deploy:
     name: Deploy → GitHub Pages
-    needs: [quality, e2e, lighthouse, server, docker]
+    needs: [quality, e2e, visual, lighthouse, server, docker]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
