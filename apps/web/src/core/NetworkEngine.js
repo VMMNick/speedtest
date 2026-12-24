@@ -240,6 +240,12 @@ export class NetworkEngine {
     const inflight = new Set();
     const samples = [{ t: 0, bytes: 0 }];
     let totalBytes = 0;
+    // Лише для spreadBytes (upload): завершені запити й ті, що тривають (rate — швидкість потоку, байт/мс)
+    const spread = Boolean(settings.spreadBytes);
+    /** @type {{ start: number, end: number, bytes: number }[]} */
+    const transfers = [];
+    /** @type {Set<{ start: number, size: number, rate: number }>} */
+    const pending = new Set();
     let streamsDone = false;
     let lastError = null;
 
@@ -250,7 +256,22 @@ export class NetworkEngine {
     const tick = () => {
       const t = this.now() - start;
       samples.push({ t, bytes: totalBytes });
-      const mbps = M.liveSpeed(samples, this.cfg.liveWindowMs);
+      let live = samples;
+      let settled = samples;
+      if (spread) {
+        // Датчик: запити, що тривають, оцінюємо за попередньою швидкістю їхнього потоку
+        const guess = [...pending].map((p) => ({
+          start: p.start,
+          end: t,
+          bytes: Math.min(p.size, p.rate * (t - p.start)),
+        }));
+        const times = samples.map((s) => s.t);
+        live = M.spreadTransfers(times, [...transfers, ...guess]);
+        // Стабільність — лише за проміжок, де всі запити вже завершені (без оцінок)
+        const known = Math.min(t, ...[...pending].map((p) => p.start));
+        settled = live.filter((s) => s.t <= known);
+      }
+      const mbps = M.liveSpeed(live, this.cfg.liveWindowMs);
       this.emit({
         type: 'progress',
         phase,
@@ -262,7 +283,7 @@ export class NetworkEngine {
         early?.enabled &&
         !stoppedEarly &&
         t >= early.minDurationMs &&
-        M.isStable(samples, {
+        M.isStable(settled, {
           windowMs: this.cfg.liveWindowMs,
           lookbackMs: early.lookbackMs,
           tolerance: early.tolerance,
@@ -297,13 +318,22 @@ export class NetworkEngine {
     const stream = async () => {
       let size = settings.initialBytes;
       let errors = 0;
+      let rate = 0;
       while (!this.aborted && this.now() < deadline) {
         const c = this._controller();
         inflight.add(c);
         const t0 = this.now();
         const sent = size;
+        const request = { start: t0 - start, size, rate };
+        if (spread) pending.add(request);
+        let received = 0;
+        const count = (n) => {
+          received += n;
+          onBytes(n);
+        };
         try {
-          await transfer(size, onBytes, c.signal);
+          await transfer(size, count, c.signal);
+          if (spread) transfers.push({ start: request.start, end: this.now() - start, bytes: received });
           errors = 0;
         } catch (e) {
           if (isAbort(e)) break;
@@ -318,9 +348,11 @@ export class NetworkEngine {
           continue;
         } finally {
           inflight.delete(c);
+          pending.delete(request);
           this._release(c);
         }
         const dt = this.now() - t0;
+        if (dt > 0) rate = sent / dt;
         if (dt < settings.targetRequestMs) {
           // Дуже швидкий запит → збільшуємо агресивніше
           const factor = dt < settings.targetRequestMs / 4 ? 4 : 2;
@@ -348,6 +380,15 @@ export class NetworkEngine {
       );
     }
 
+    const elapsed = samples[samples.length - 1].t;
+    if (spread) {
+      // Після дедлайну потоки завершуються по одному — цей «хвіст» не показує ємності каналу
+      const end = Math.min(elapsed, deadline - start);
+      const times = [...samples.map((s) => s.t).filter((t) => t < end), end];
+      const measured = M.spreadTransfers(times, transfers);
+      if (measured[measured.length - 1].bytes > 0) samples.splice(0, samples.length, ...measured);
+    }
+
     const mbpsAvg = M.throughput(samples, this.cfg.warmupMs);
     const mbpsP90 = M.throughputP90(samples, this.cfg.warmupMs, this.cfg.liveWindowMs);
     const mbps = this.cfg.aggregate === 'mean' ? mbpsAvg : mbpsP90;
@@ -368,7 +409,7 @@ export class NetworkEngine {
       stoppedEarly,
       failedRequests: failed,
       bytes: totalBytes,
-      durationMs: samples[samples.length - 1].t,
+      durationMs: elapsed,
       speeds,
       series,
       loadedLatency: { ...M.summarizeLatency(loaded, loadedSent), samples: undefined },

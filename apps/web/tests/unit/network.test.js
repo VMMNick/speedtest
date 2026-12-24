@@ -7,6 +7,7 @@ import {
   capChunk,
   subtractServer,
 } from '../../src/core/NetworkEngine.js';
+import { variation } from '../../src/core/MetricsCalculator.js';
 import { ServerSelector, coloCode } from '../../src/services/ServerSelector.js';
 
 const server = {
@@ -404,6 +405,35 @@ describe('capChunk — обмеження розміру чанка за шви�
     // Без обмеження чанк виріс би до 160 000 байт (= 320 мс) і пропав би після дедлайну
     expect(Math.max(...durations)).toBeLessThanOrEqual(60 * 1.05);
     expect(ul.bytes).toBeGreaterThan(0);
+  });
+});
+
+describe('upload: байти розподіляються на час запиту', () => {
+  it('рівний канал дає справжню швидкість і малу варіацію', async () => {
+    const RATE = 1000; // байт/мс на потік; 2 потоки = 16 Мбіт/с
+    const uploadImpl = async (url, body, onBytes) => {
+      const t0 = performance.now();
+      await sleep(body.size / RATE);
+      while (performance.now() - t0 < body.size / RATE) await sleep(1);
+      onBytes(body.size);
+    };
+    const engine = new NetworkEngine({
+      server,
+      config: {
+        ...fastConfig,
+        upload: { ...fastConfig.upload, durationMs: 1500, initialBytes: 100_000, maxBytes: 200_000, graceMs: 1000 },
+        warmupMs: 200,
+        liveWindowMs: 200,
+        earlyStop: { enabled: false },
+      },
+      fetchImpl: mockFetch(),
+      uploadImpl,
+    });
+    const ul = await engine.measureUpload();
+    // Раніше кожен запит зараховувався «стрибком» у кінці: P90 удвічі більший, варіація > 1
+    expect(ul.mbps).toBeGreaterThan(12);
+    expect(ul.mbps).toBeLessThan(18);
+    expect(variation(ul.speeds)).toBeLessThan(0.35);
   });
 });
 

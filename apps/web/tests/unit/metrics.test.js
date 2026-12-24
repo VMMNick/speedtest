@@ -17,6 +17,20 @@ describe('MetricsCalculator — базова статистика', () => {
 });
 
 describe('MetricsCalculator — мережеві метрики', () => {
+  it('spreadTransfers: байти запиту рівномірно лягають на його тривалість', () => {
+    const transfers = [
+      { start: 0, end: 100, bytes: 1000 },
+      { start: 50, end: 150, bytes: 1000 },
+    ];
+    expect(M.spreadTransfers([0, 50, 100, 150, 200], transfers).map((s) => s.bytes)).toEqual([
+      0, 500, 1500, 2000, 2000,
+    ]);
+    expect(M.spreadTransfers([0, 10], [])).toEqual([
+      { t: 0, bytes: 0 },
+      { t: 10, bytes: 0 },
+    ]);
+  });
+
   it('bytesToMbps: 1 250 000 байт за 1 с = 10 Мбіт/с', () => {
     expect(M.bytesToMbps(1_250_000, 1000)).toBeCloseTo(10);
     expect(M.bytesToMbps(100, 0)).toBe(0);

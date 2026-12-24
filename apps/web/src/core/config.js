@@ -86,6 +86,7 @@ export const CONFIG = Object.freeze({
     targetRequestMs: 1000,
     maxRequestMs: 2000, // має бути < graceMs, інакше останній чанк може пропасти
     abortAtDeadline: false, // байти зараховуються лише після завершення запиту
+    spreadBytes: true, // … тому розподіляються рівномірно на весь час запиту, а не «стрибком» у кінці
     graceMs: 4000, // жорсткий таймаут після дедлайну
   },
 

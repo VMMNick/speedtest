@@ -109,6 +109,25 @@ export function speedSeries(samples, windowMs = 1000) {
   return out;
 }
 
+/**
+ * Кумулятивні байти в задані моменти, якщо відомо лише початок, кінець і обсяг кожного запиту
+ * (upload через fetch не повідомляє прогрес). Байти розподіляються рівномірно на час запиту —
+ * інакше вони «стрибають» у момент завершення, і P90 та варіація швидкості завищуються.
+ * @param {number[]} times мс від старту фази
+ * @param {{ start: number, end: number, bytes: number }[]} transfers
+ * @returns {{ t: number, bytes: number }[]}
+ */
+export function spreadTransfers(times, transfers) {
+  return times.map((t) => {
+    let bytes = 0;
+    for (const { start, end, bytes: size } of transfers) {
+      if (t >= end) bytes += size;
+      else if (t > start) bytes += (size * (t - start)) / (end - start);
+    }
+    return { t, bytes };
+  });
+}
+
 /** Коефіцієнт варіації швидкостей (0 = ідеально рівно). */
 export function variation(values) {
   const m = mean(values);
