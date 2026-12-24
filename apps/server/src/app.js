@@ -68,9 +68,10 @@ export async function buildApp({ config, repo = memoryRepository(), redis = unde
     tokens,
     perMinute: config.limits.resultsPerMinute,
     tokensPerMinute,
+    statsPerMinute: config.limits.analyticsPerMinute,
   });
-  await app.register(analyticsRoutes, { repo, redis });
-  await app.register(statusRoutes, { repo });
+  await app.register(analyticsRoutes, { repo, redis, perMinute: config.limits.analyticsPerMinute });
+  await app.register(statusRoutes, { repo, perMinute: config.limits.analyticsPerMinute });
 
   const component = { type: 'string', enum: ['ok', 'error', 'disabled'] };
   const healthSchema = {

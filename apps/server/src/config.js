@@ -57,6 +57,8 @@ export function loadConfig(env = process.env) {
       /** Запитів на хвилину з однієї IP */
       speedPerMinute: int(env.RATE_SPEED_PER_MIN, 600),
       resultsPerMinute: int(env.RATE_RESULTS_PER_MIN, 10),
+      /** Читання статистики, аналітики й стану: рахується окремо для кожного маршруту */
+      analyticsPerMinute: int(env.RATE_ANALYTICS_PER_MIN, 60),
     },
   };
 }

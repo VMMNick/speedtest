@@ -15,11 +15,11 @@ export { resultSchema };
 
 /**
  * @type {import('fastify').FastifyPluginAsync<{
- *   repo: any, perMinute: number, tokensPerMinute: number,
+ *   repo: any, perMinute: number, tokensPerMinute: number, statsPerMinute: number,
  *   tokens: ReturnType<import('../tokens.js').createTokenService>, redis?: import('ioredis').Redis
  * }>}
  */
-export default async function resultsRoutes(app, { repo, perMinute, tokensPerMinute, tokens, redis }) {
+export default async function resultsRoutes(app, { repo, perMinute, tokensPerMinute, statsPerMinute, tokens, redis }) {
   app.get(
     '/api/results/token',
     {
@@ -93,6 +93,7 @@ export default async function resultsRoutes(app, { repo, perMinute, tokensPerMin
   app.get(
     '/api/results/stats',
     {
+      config: { rateLimit: { max: statsPerMinute, timeWindow: '1 minute' } },
       schema: {
         tags: [TAGS.results],
         operationId: 'getResultStats',
@@ -113,6 +114,7 @@ export default async function resultsRoutes(app, { repo, perMinute, tokensPerMin
             },
           },
           ...badRequest,
+          ...rateLimited,
         },
       },
     },

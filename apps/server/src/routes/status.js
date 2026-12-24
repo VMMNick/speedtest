@@ -8,7 +8,7 @@
  */
 import { MIN_SAMPLES } from './analytics.js';
 import { DEFAULT_RULES, evaluate } from '../status.js';
-import { TAGS, badRequest } from '../openapi.js';
+import { TAGS, badRequest, rateLimited } from '../openapi.js';
 
 const mbps = { type: ['number', 'null'], description: 'Мбіт/с' };
 const ms = { type: ['number', 'null'], description: 'мс' };
@@ -19,11 +19,14 @@ const reasons = {
   description: 'Що саме погіршилось',
 };
 
-/** @type {import('fastify').FastifyPluginAsync<{ repo: any }>} */
-export default async function statusRoutes(app, { repo }) {
+/** @type {import('fastify').FastifyPluginAsync<{ repo: any, perMinute: number }>} */
+export default async function statusRoutes(app, { repo, perMinute }) {
+  const rateLimit = { max: perMinute, timeWindow: '1 minute' };
+
   app.get(
     '/api/status/providers',
     {
+      config: { rateLimit },
       schema: {
         tags: [TAGS.status],
         operationId: 'getProviderStatus',
@@ -61,6 +64,7 @@ export default async function statusRoutes(app, { repo }) {
               },
             },
           },
+          ...rateLimited,
         },
       },
     },
@@ -85,6 +89,7 @@ export default async function statusRoutes(app, { repo }) {
   app.get(
     '/api/status/incidents',
     {
+      config: { rateLimit },
       schema: {
         tags: [TAGS.status],
         operationId: 'getIncidents',
@@ -115,6 +120,7 @@ export default async function statusRoutes(app, { repo }) {
             },
           },
           ...badRequest,
+          ...rateLimited,
         },
       },
     },

@@ -9,7 +9,7 @@
  * Приватність: групи з менш ніж MIN_SAMPLES тестів не показуються (k-анонімність).
  */
 import { cached, dataVersion } from '../cache.js';
-import { TAGS, badRequest } from '../openapi.js';
+import { TAGS, badRequest, rateLimited } from '../openapi.js';
 
 export const MIN_SAMPLES = 3;
 const CACHE_TTL = 60;
@@ -37,10 +37,13 @@ const cachedHeaders = {
 const list = (description, properties) => ({
   200: { description, headers: cachedHeaders, type: 'array', items: { type: 'object', properties } },
   ...badRequest,
+  ...rateLimited,
 });
 
-/** @type {import('fastify').FastifyPluginAsync<{ repo: any, redis?: import('ioredis').Redis }>} */
-export default async function analyticsRoutes(app, { repo, redis }) {
+/** @type {import('fastify').FastifyPluginAsync<{ repo: any, perMinute: number, redis?: import('ioredis').Redis }>} */
+export default async function analyticsRoutes(app, { repo, redis, perMinute }) {
+  const rateLimit = { max: perMinute, timeWindow: '1 minute' };
+
   /** Обгортка: кеш + заголовок X-Cache для наочності */
   const serve = async (reply, key, compute) => {
     const version = await dataVersion(redis);
@@ -52,6 +55,7 @@ export default async function analyticsRoutes(app, { repo, redis }) {
   app.get(
     '/api/analytics/providers',
     {
+      config: { rateLimit },
       schema: {
         tags: [TAGS.analytics],
         operationId: 'getProviders',
@@ -80,6 +84,7 @@ export default async function analyticsRoutes(app, { repo, redis }) {
   app.get(
     '/api/analytics/cities',
     {
+      config: { rateLimit },
       schema: {
         tags: [TAGS.analytics],
         operationId: 'getCities',
@@ -101,6 +106,7 @@ export default async function analyticsRoutes(app, { repo, redis }) {
   app.get(
     '/api/analytics/heatmap',
     {
+      config: { rateLimit },
       schema: {
         tags: [TAGS.analytics],
         operationId: 'getHeatmap',

@@ -151,6 +151,29 @@ describe('результати', () => {
     await fresh.close();
   });
 
+  it('rate limit на читання: 429 після перевищення, ліміт окремий для кожного маршруту', async () => {
+    const limited = await buildApp({ config: loadConfig({ RATE_ANALYTICS_PER_MIN: '2' }), logger: false });
+    const paths = [
+      '/api/results/stats',
+      '/api/analytics/providers',
+      '/api/analytics/cities',
+      '/api/analytics/heatmap',
+      '/api/status/providers',
+      '/api/status/incidents',
+    ];
+    for (const path of paths) {
+      const codes = [];
+      // Різні параметри не обходять ліміт
+      for (let i = 1; i <= 3; i++) {
+        const query = path === '/api/status/providers' || path === '/api/results/stats' ? '' : `?days=${i}`;
+        codes.push((await limited.inject(path + query)).statusCode);
+      }
+      expect(codes, path).toEqual([200, 200, 429]);
+    }
+    expect((await limited.inject('/api/health')).statusCode).toBe(200);
+    await limited.close();
+  });
+
   it('GET /api/results/stats', async () => {
     const res = await app.inject('/api/results/stats?days=7');
     expect(res.statusCode).toBe(200);

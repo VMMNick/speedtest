@@ -783,6 +783,35 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Перевищено ліміт запитів (rate limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Перевищено ліміт запитів (rate limit)",
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Причина відмови токена (лише для 403)"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -903,6 +932,35 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Перевищено ліміт запитів (rate limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Перевищено ліміт запитів (rate limit)",
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Причина відмови токена (лише для 403)"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -976,6 +1034,35 @@
               "application/json": {
                 "schema": {
                   "description": "Параметри не відповідають схемі",
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Причина відмови токена (лише для 403)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Перевищено ліміт запитів (rate limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Перевищено ліміт запитів (rate limit)",
                   "type": "object",
                   "properties": {
                     "statusCode": {
@@ -1131,6 +1218,35 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Перевищено ліміт запитів (rate limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Перевищено ліміт запитів (rate limit)",
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Причина відмови токена (лише для 403)"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1233,6 +1349,35 @@
                           }
                         }
                       }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Перевищено ліміт запитів (rate limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Перевищено ліміт запитів (rate limit)",
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Причина відмови токена (лише для 403)"
                     }
                   }
                 }
@@ -1344,6 +1489,35 @@
               "application/json": {
                 "schema": {
                   "description": "Параметри не відповідають схемі",
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Причина відмови токена (лише для 403)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Перевищено ліміт запитів (rate limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Перевищено ліміт запитів (rate limit)",
                   "type": "object",
                   "properties": {
                     "statusCode": {
