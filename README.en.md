@@ -45,14 +45,14 @@ Ping · jitter · loss · download · upload · bufferbloat · connection stabil
 
 ## Features
 
-| What               | Details                                                                                                                       |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Measurement**    | ping, jitter (RFC 3550), loss, download/upload over parallel streams with adaptive chunks, bufferbloat (A–F), stability 0–100 |
-| **Interpretation** | fit for gaming, video calls and 4K; % of your provider plan; comparison with the previous test ↑/↓                            |
-| **History**        | IndexedDB (localStorage fallback), chart, period filter, CSV export                                                           |
-| **Sharing**        | a link with the result encoded in the URL itself (no server, no IP), a 1200×630 PNG card, the native share sheet on mobile    |
-| **Analytics**      | provider ranking (median and P90), city filter, day × hour heatmap in the viewer's time zone, demo mode while data is scarce  |
-| **Experience**     | PWA and offline, light/dark theme without a flash, uk/en, keyboard (`Enter`/`Esc`), `prefers-reduced-motion`, privacy page    |
+| What               | Details                                                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Measurement**    | ping, jitter (RFC 3550), loss, download/upload over parallel streams with adaptive chunks, bufferbloat (A–F), stability 0–100                              |
+| **Interpretation** | fit for gaming, video calls and 4K; % of your provider plan; comparison with the previous test ↑/↓ and with your provider's median (version with a server) |
+| **History**        | IndexedDB (localStorage fallback), chart, period filter, CSV export                                                                                        |
+| **Sharing**        | a link with the result encoded in the URL itself (no server, no IP), a 1200×630 PNG card, the native share sheet on mobile                                 |
+| **Analytics**      | provider ranking (median and P90), city filter, day × hour heatmap in the viewer's time zone, demo mode while data is scarce                               |
+| **Experience**     | PWA and offline, light/dark theme without a flash, uk/en, keyboard (`Enter`/`Esc`), `prefers-reduced-motion`, privacy page                                 |
 
 ## How it fits together
 

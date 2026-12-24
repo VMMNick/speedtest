@@ -55,6 +55,8 @@ let launch = 0;
 let lastResult = null;
 /** Порівняння з попереднім — для повторного показу після зміни мови */
 let lastDeltas = null;
+/** Повторно малює порівняння з іншими після зміни мови (є лише після тесту у збірці з сервером) */
+let redrawPeers = () => {};
 let hasRun = false;
 /** Токен для анонімної статистики, взятий на старті тесту (Promise<string | null> | null) */
 let resultToken = null;
@@ -269,8 +271,26 @@ function handleMessage(msg) {
   }
 }
 
+/**
+ * Порівняння з іншими користувачами провайдера: код і дані вантажаться лише після тесту.
+ * Місто йде в запит тільки за згодою на статистику, інакше порівнюємо з усіма містами.
+ */
+async function showPeers(results) {
+  byId('peers').hidden = true;
+  redrawPeers = () => {};
+  const isp = serverMeta?.isp;
+  if (!FEATURES.resultsApi || !isp) return;
+  const city = settings.shareStats !== false ? serverMeta.city : null;
+  const view = await import('./ui/peersView.js');
+  const peers = await view.fetchPeers({ isp, city }, document.baseURI);
+  if (results !== lastResult) return; // тим часом завершився новий тест
+  redrawPeers = () => view.renderPeers(results, peers);
+  redrawPeers();
+}
+
 async function onDone(results) {
   lastResult = results;
+  showPeers(results).catch((e) => console.warn(e));
   results.server = { ...results.server, latency: selected?.latency ?? null };
   ui.showResults(results);
   ui.announce(t('a11y.done', { grade: results.stability.grade, score: results.stability.score }));
@@ -352,6 +372,7 @@ function applyLanguage(lang) {
     ui.showResults(lastResult);
     ui.showPlan(lastResult.download.mbps, settings.planMbps);
     ui.showDeltas(lastDeltas);
+    redrawPeers();
   }
   if (selected) detectServerLabel();
   charts.current?.updateLanguage();

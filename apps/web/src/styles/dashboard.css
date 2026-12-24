@@ -506,7 +506,7 @@
 }
 .metric__delta[data-trend='better'] {
   color: var(--color-success-text);
-  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  background: color-mix(in srgb, var(--color-success) 8%, transparent); /* контраст ≥ 4.5:1 */
 }
 .metric__delta[data-trend='worse'] {
   color: var(--color-danger-text);
@@ -528,6 +528,45 @@
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
+}
+
+/* ───── Порівняно з іншими ───── */
+.peers {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  font-size: 13px;
+}
+.peers__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.peers__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.peers__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.peers__list .metric__delta {
+  margin-top: 0;
+}
+.peers__metric {
+  min-width: 100px;
+}
+.peers__values,
+.peers__note {
+  color: var(--color-text-muted);
+}
+.peers__note {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
 }
 
 /* ───── Тариф ───── */
