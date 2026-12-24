@@ -47,6 +47,10 @@ theme.addEventListener('change', () => charts.current?.updateTheme());
 let worker = null;
 let selected = null; // { server, latency }
 let running = false;
+/** Чи воркер уже отримав «start»: до того (підключення) зупиняти треба сам запуск, а не воркер */
+let engineStarted = false;
+/** Номер запуску: «Стоп» під час підключення робить попередній номер недійсним */
+let launch = 0;
 /** Останній результат — для частки від тарифу, «Поділитися» і повторного показу після зміни мови */
 let lastResult = null;
 /** Порівняння з попереднім — для повторного показу після зміни мови */
@@ -169,6 +173,7 @@ async function startTest() {
     return;
   }
   running = true;
+  const current = ++launch;
   // Токен береться на старті: сервер прийме результат, лише якщо тест справді тривав
   resultToken = FEATURES.resultsApi && settings.shareStats !== false ? requestToken(document.baseURI) : null;
   pingLive = [];
@@ -176,10 +181,12 @@ async function startTest() {
   ui.setRunning(true);
   if (settings.sound) chime.unlock(); // синхронно, поки діє жест користувача
   (await loadCharts())?.resetLive();
+  if (current !== launch) return;
 
   if (!selected?.reachable) {
     ui.setPhase('connecting');
     await detectServer();
+    if (current !== launch) return; // зупинили, поки шукали сервер
     if (!selected?.reachable) {
       finish();
       return;
@@ -188,12 +195,19 @@ async function startTest() {
   // window.__SPEEDTEST_CONFIG__ — гачок для E2E-тестів (коротші фази); у звичайній роботі не заданий
   const testOverride = /** @type {any} */ (window).__SPEEDTEST_CONFIG__;
   const config = mergeDeep(lightMode() ? LIGHT_CONFIG : {}, testOverride ?? {});
+  engineStarted = true;
   getWorker().postMessage({ type: 'start', server: selected.server, config });
 }
 
 function stopTest() {
   if (!running) return;
-  worker?.postMessage({ type: 'abort' });
+  if (engineStarted) {
+    worker?.postMessage({ type: 'abort' });
+    return;
+  }
+  launch++;
+  ui.toast(t('toast.stopped'));
+  finish();
 }
 
 function handleMessage(msg) {
@@ -287,6 +301,7 @@ async function onDone(results) {
 
 function finish() {
   running = false;
+  engineStarted = false;
   ui.setRunning(false);
   hasRun = true;
   ui.setStartLabel(t('btn.again'));
