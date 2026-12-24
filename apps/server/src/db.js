@@ -13,8 +13,18 @@ const MIGRATIONS_DIR = new URL('../migrations/', import.meta.url);
 /** Довільне число для pg_advisory_lock: кілька інстансів не запустять міграції одночасно */
 const MIGRATION_LOCK = 4_242_001;
 
-export function createPool(databaseUrl) {
-  return new pg.Pool({ connectionString: databaseUrl, max: 10, idleTimeoutMillis: 30_000 });
+/**
+ * Neon і мережа можуть обірвати з'єднання будь-коли. Подія 'error' без обробника завершила б процес,
+ * тож обрив лише логуємо: пул сам прибирає мертве з'єднання й відкриває нове.
+ * @param {string} databaseUrl
+ * @param {{ warn: Function }} [log]
+ */
+export function createPool(databaseUrl, log = console) {
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 10, idleTimeoutMillis: 30_000 });
+  pool.on('error', (err) => log.warn(`PostgreSQL: з'єднання обірвано (${err.message})`));
+  // Обробник пулу не діє, поки з'єднання взяте через connect() (транзакції): помилку отримає сам запит
+  pool.on('connect', (client) => client.on('error', () => {}));
+  return pool;
 }
 
 /**

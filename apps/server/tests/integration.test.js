@@ -154,3 +154,39 @@ describe.skipIf(!DB)('аналітика: SQL = еталонна реаліза�
     await redis.quit();
   });
 });
+
+describe.skipIf(!DB)('обрив з’єднання з PostgreSQL не завершує процес', () => {
+  const kill = (admin, pid) => admin.query('SELECT pg_terminate_backend($1)', [pid]);
+  let admin;
+  let pool;
+  const warnings = [];
+  beforeAll(() => {
+    admin = createPool(DB);
+    pool = createPool(DB, { warn: (m) => warnings.push(m) });
+  });
+  afterAll(async () => {
+    await pool.end();
+    await admin.end();
+  });
+
+  it('вільне з’єднання: попередження в лог, наступний запит працює', async () => {
+    const { rows } = await pool.query('SELECT pg_backend_pid() AS pid');
+    await kill(admin, rows[0].pid);
+    await expect.poll(() => warnings.length).toBe(1);
+    expect((await pool.query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
+  });
+
+  it('з’єднання посеред транзакції: помилка запиту, пул живий', async () => {
+    const client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT pg_backend_pid() AS pid');
+    await kill(admin, rows[0].pid);
+    await expect(
+      (async () => {
+        for (let i = 0; i < 50; i++) await client.query('SELECT pg_sleep(0.02)');
+      })(),
+    ).rejects.toThrow();
+    client.release(true); // мертве з’єднання не повертається в пул
+    expect((await pool.query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
+  });
+});
