@@ -64,22 +64,23 @@ export function evaluate(w, rules = DEFAULT_RULES) {
 }
 
 /**
- * Що зробити з інцидентом при переході стану.
+ * Що зробити з інцидентом. Рішення залежить від того, чи інцидент відкритий, а не від попереднього
+ * стану: інакше ланцюжок degraded → unknown → ok лишав би його відкритим назавжди.
  * Деградація відкриває інцидент, повернення до норми — закриває.
  * «Невідомо» (мало свіжих тестів) інцидент не закриває: ми не знаємо, що проблему виправлено.
- * @param {string | undefined} prev попередній стан (undefined — провайдер новий)
- * @param {string} next
+ * @param {string} status поточний стан
+ * @param {boolean} isOpen чи є в провайдера відкритий інцидент
  * @returns {'open' | 'close' | null}
  */
-export function incidentAction(prev, next) {
-  if (next === STATUS.degraded && prev !== STATUS.degraded) return 'open';
-  if (prev === STATUS.degraded && next === STATUS.ok) return 'close';
+export function incidentAction(status, isOpen) {
+  if (status === STATUS.degraded && !isOpen) return 'open';
+  if (status === STATUS.ok && isOpen) return 'close';
   return null;
 }
 
 /**
  * Одна перевірка: вікна з репозиторію → вердикти → збереження знімка й інцидентів.
- * @param {{ providerWindows: Function, providerStatus: Function, saveProviderStatus: Function }} repo
+ * @param {{ providerWindows: Function, providerStatus: Function, openIncidents: Function, saveProviderStatus: Function }} repo
  * @param {{ now?: Date, rules?: StatusRules }} [opts]
  * @returns {Promise<{ checked: number, transitions: { isp: string, from?: string, to: string, action: 'open' | 'close' | null }[] }>}
  */
@@ -87,14 +88,16 @@ export async function checkProviders(repo, { now = new Date(), rules = DEFAULT_R
   const windows = await repo.providerWindows({ now, recentHours: rules.recentHours, baselineDays: rules.baselineDays });
   const verdicts = windows.map((w) => evaluate(w, rules));
   const previous = new Map((await repo.providerStatus()).map((p) => [p.isp, p.status]));
+  const open = new Set(await repo.openIncidents());
   const transitions = verdicts
-    .filter((v) => previous.get(v.isp) !== v.status)
     .map((v) => ({
       isp: v.isp,
       from: previous.get(v.isp),
       to: v.status,
-      action: incidentAction(previous.get(v.isp), v.status),
-    }));
+      action: incidentAction(v.status, open.has(v.isp)),
+    }))
+    // Дія без зміни стану теж потрібна: так закриваються інциденти, що «зависли» раніше
+    .filter((t) => t.from !== t.to || t.action);
   await repo.saveProviderStatus(verdicts, transitions, now);
   return { checked: verdicts.length, transitions };
 }

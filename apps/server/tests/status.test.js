@@ -76,15 +76,14 @@ it('демо-стан на сторінці аналітики узгоджен�
 
 describe('incidentAction', () => {
   it.each([
-    [undefined, 'degraded', 'open'],
-    ['ok', 'degraded', 'open'],
-    ['unknown', 'degraded', 'open'],
-    ['degraded', 'ok', 'close'],
-    ['degraded', 'unknown', null], // не знаємо, чи виправили — інцидент лишається відкритим
-    ['degraded', 'degraded', null],
-    ['ok', 'unknown', null],
-  ])('%s → %s = %s', (prev, next, action) => {
-    expect(incidentAction(prev, next)).toBe(action);
+    ['degraded', false, 'open'],
+    ['degraded', true, null],
+    ['ok', true, 'close'],
+    ['ok', false, null],
+    ['unknown', true, null], // не знаємо, чи виправили — інцидент лишається відкритим
+    ['unknown', false, null],
+  ])('%s, відкритий: %s = %s', (status, isOpen, action) => {
+    expect(incidentAction(status, isOpen)).toBe(action);
   });
 });
 
@@ -117,6 +116,60 @@ async function scenario(repo) {
   out.incidents = await repo.incidents({ days: 30, now: later });
   return out;
 }
+
+/**
+ * «Деградація → тиша → відновлення»: між ними немає свіжих тестів, тож стан проходить через unknown.
+ * @returns {Promise<any>}
+ */
+async function quietScenario(repo) {
+  await seedBaseline(repo);
+  const check = (hours) => checkProviders(repo, { now: new Date(NOW.getTime() + hours * HOUR) });
+  const add = async (hours) => {
+    for (const download of [290, 300, 310]) {
+      await repo.insert({ ...base, isp: 'FastNet', download, ping: 10 }, at(-hours * HOUR));
+    }
+  };
+  for (const download of [55, 60, 70]) await repo.insert({ ...base, isp: 'FastNet', download, ping: 12 }, at(HOUR));
+  const steps = [await check(0), await check(4)];
+  const openWhileUnknown = await repo.openIncidents();
+  await add(9);
+  steps.push(await check(10));
+  return {
+    transitions: steps.map((s) => s.transitions.filter((t) => t.isp === 'FastNet')),
+    openWhileUnknown,
+    open: await repo.openIncidents(),
+    incidents: await repo.incidents({ days: 30, now: new Date(NOW.getTime() + 10 * HOUR) }),
+  };
+}
+
+it('degraded → unknown → ok закриває інцидент', async () => {
+  const out = await quietScenario(memoryRepository());
+  expect(out.transitions.flat().map((t) => [t.to, t.action])).toEqual([
+    ['degraded', 'open'],
+    ['unknown', null],
+    ['ok', 'close'],
+  ]);
+  expect(out.openWhileUnknown).toEqual(['FastNet']);
+  expect(out.open).toEqual([]);
+  expect(out.incidents).toHaveLength(1);
+  expect(out.incidents[0].endedAt).toBe(new Date(NOW.getTime() + 10 * HOUR).toISOString());
+});
+
+it('інцидент, що «завис» до виправлення (стан уже ok), закривається наступною перевіркою', async () => {
+  const repo = memoryRepository();
+  await seedBaseline(repo);
+  for (const download of [290, 300, 310]) await repo.insert({ ...base, isp: 'FastNet', download, ping: 10 }, at(HOUR));
+  await checkProviders(repo, { now: NOW });
+  const [verdict] = await repo.providerStatus();
+  await repo.saveProviderStatus(
+    [{ ...verdict, reasons: ['download'] }],
+    [{ isp: 'FastNet', to: 'ok', action: 'open' }],
+    NOW,
+  );
+  expect(await repo.openIncidents()).toEqual(['FastNet']);
+  await checkProviders(repo, { now: NOW });
+  expect(await repo.openIncidents()).toEqual([]);
+});
 
 describe('перевірка стану (пам’ять)', () => {
   let out;
@@ -262,6 +315,11 @@ describe.skipIf(!DB)('PostgreSQL = пам’ять', () => {
     const pgOut = await scenario(pgRepository(pool));
     const memOut = await scenario(memoryRepository());
     expect(pgOut).toEqual(memOut);
+  });
+
+  it('degraded → unknown → ok: інцидент закривається і в SQL', async () => {
+    await pool.query('TRUNCATE results, provider_status, provider_incidents RESTART IDENTITY');
+    expect(await quietScenario(pgRepository(pool))).toEqual(await quietScenario(memoryRepository()));
   });
 
   it('retention у SQL', async () => {

@@ -127,6 +127,12 @@ export function pgStatusStore(pool) {
       }
     },
 
+    /** Провайдери з відкритим інцидентом */
+    async openIncidents() {
+      const { rows } = await pool.query('SELECT isp FROM provider_incidents WHERE ended_at IS NULL ORDER BY isp');
+      return rows.map((r) => r.isp);
+    },
+
     /** Інциденти, що почалися за останні N днів, і всі ще відкриті */
     async incidents({ days = 30, now = new Date() } = {}) {
       const { rows } = await pool.query(
@@ -234,6 +240,13 @@ export function memoryStatusStore(results) {
           open.endedAt = at;
         }
       }
+    },
+
+    async openIncidents() {
+      return incidents
+        .filter((i) => !i.endedAt)
+        .map((i) => i.isp)
+        .sort();
     },
 
     async incidents({ days = 30, now = new Date() } = {}) {
