@@ -122,6 +122,8 @@ describe.skipIf(!DB)('аналітика: SQL = еталонна реаліза�
     ['heatmap', { tz: 'Europe/Kyiv' }],
     // Chrome повертає застарілу назву — SQL має працювати так само
     ['heatmap', { tz: 'America/New_York', isp: 'FastNet' }],
+    // Менше 3 тестів — порожньо в обох реалізаціях
+    ['heatmap', { tz: 'UTC', isp: 'TinyISP' }],
   ])('%s %o', async (method, args) => {
     const opts = method === 'heatmap' ? args : { ...args, minSamples: 3 };
     expect(await pgRepo[method](opts)).toEqual(await mem[method](opts));

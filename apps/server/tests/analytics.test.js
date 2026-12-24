@@ -50,6 +50,11 @@ describe('аналітика (репозиторій у пам’яті)', () =>
     expect(cells.reduce((s, c) => s + c.samples, 0)).toBe(3);
   });
 
+  it('теплова карта: вибірка з менш ніж 3 тестів не показується (k-анонімність)', async () => {
+    expect((await app.inject('/api/analytics/heatmap?isp=TinyISP')).json()).toEqual([]);
+    expect((await app.inject('/api/analytics/heatmap?isp=SlowNet&city=Lviv')).json()).toEqual([]);
+  });
+
   it.each([
     ['невідомий часовий пояс', '/api/analytics/heatmap?tz=Mars/Olympus'],
     ['SQL-ін’єкція в tz', "/api/analytics/heatmap?tz=UTC';DROP TABLE results;--"],

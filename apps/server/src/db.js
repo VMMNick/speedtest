@@ -161,21 +161,26 @@ export function pgRepository(pool) {
       return rows;
     },
 
-    /** Медіанна швидкість за днем тижня (1 = Пн … 7 = Нд) і годиною — у часовому поясі клієнта */
-    async heatmap({ days = 30, tz = 'UTC', isp = null, city = null } = {}) {
+    /** Медіанна швидкість за днем тижня (1 = Пн … 7 = Нд) і годиною — у часовому поясі клієнта (вибірка з < minSamples тестів — порожня) */
+    async heatmap({ days = 30, tz = 'UTC', isp = null, city = null, minSamples = 3 } = {}) {
       tz = resolveTimeZone(tz, await knownZones());
       const { rows } = await pool.query(
-        `SELECT extract(isodow FROM created_at AT TIME ZONE $2)::int AS dow,
-                extract(hour   FROM created_at AT TIME ZONE $2)::int AS hour,
+        `WITH selected AS (
+           SELECT created_at AT TIME ZONE $2 AS local_time, download_mbps, count(*) OVER () AS total
+             FROM results
+            WHERE created_at > now() - make_interval(days => $1)
+              AND ($3::text IS NULL OR isp = $3)
+              AND ($4::text IS NULL OR city = $4)
+         )
+         SELECT extract(isodow FROM local_time)::int AS dow,
+                extract(hour   FROM local_time)::int AS hour,
                 count(*)::int AS samples,
                 round(percentile_cont(0.5) WITHIN GROUP (ORDER BY download_mbps)::numeric, 1)::float AS "medianDownload"
-           FROM results
-          WHERE created_at > now() - make_interval(days => $1)
-            AND ($3::text IS NULL OR isp = $3)
-            AND ($4::text IS NULL OR city = $4)
+           FROM selected
+          WHERE total >= $5
           GROUP BY 1, 2
           ORDER BY 1, 2`,
-        [days, tz, isp, city],
+        [days, tz, isp, city, minSamples],
       );
       return rows;
     },
@@ -263,7 +268,7 @@ export function memoryRepository() {
         .map(([city, list]) => ({ city, country: list.find((r) => r.country)?.country ?? null, samples: list.length }))
         .sort((a, b) => b.samples - a.samples || a.city.localeCompare(b.city));
     },
-    async heatmap({ days = 30, tz = 'UTC', isp = null, city = null } = {}) {
+    async heatmap({ days = 30, tz = 'UTC', isp = null, city = null, minSamples = 3 } = {}) {
       const fmt = new Intl.DateTimeFormat('en-US', {
         timeZone: tz,
         weekday: 'short',
@@ -271,13 +276,12 @@ export function memoryRepository() {
         hourCycle: 'h23',
       });
       const DOW = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
-      const groups = groupBy(
-        recent(rows, days).filter((r) => (!isp || r.isp === isp) && (!city || r.city === city)),
-        (r) => {
-          const parts = Object.fromEntries(fmt.formatToParts(new Date(r.createdAt)).map((p) => [p.type, p.value]));
-          return `${DOW[parts.weekday]}:${Number(parts.hour)}`;
-        },
-      );
+      const selected = recent(rows, days).filter((r) => (!isp || r.isp === isp) && (!city || r.city === city));
+      if (selected.length < minSamples) return [];
+      const groups = groupBy(selected, (r) => {
+        const parts = Object.fromEntries(fmt.formatToParts(new Date(r.createdAt)).map((p) => [p.type, p.value]));
+        return `${DOW[parts.weekday]}:${Number(parts.hour)}`;
+      });
       return [...groups]
         .map(([key, list]) => {
           const [dow, hour] = key.split(':').map(Number);

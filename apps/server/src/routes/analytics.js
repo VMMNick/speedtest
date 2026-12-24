@@ -105,7 +105,8 @@ export default async function analyticsRoutes(app, { repo, redis }) {
         tags: [TAGS.analytics],
         operationId: 'getHeatmap',
         summary: 'Теплова карта «день × година»',
-        description: 'Медіана download за днем тижня (1 = пн) і годиною в часовому поясі користувача.',
+        description:
+          'Медіана download за днем тижня (1 = пн) і годиною в часовому поясі користувача. Якщо за фільтром менше 3 тестів — порожньо.',
         querystring: {
           type: 'object',
           additionalProperties: false,
@@ -135,7 +136,7 @@ export default async function analyticsRoutes(app, { repo, redis }) {
       // Часовий пояс іде в SQL параметром, але все одно перевіряємо формат і що він існує
       if (!isValidTimeZone(tz)) return reply.code(400).send({ error: 'Unknown time zone' });
       return serve(reply, `heatmap:${days}:${tz}:${isp ?? ''}:${city ?? ''}`, () =>
-        repo.heatmap({ days, tz, isp, city }),
+        repo.heatmap({ days, tz, isp, city, minSamples: MIN_SAMPLES }),
       );
     },
   );
