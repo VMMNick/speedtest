@@ -1551,14 +1551,14 @@
         "tags": [
           "service"
         ],
-        "description": "Використовується healthcheck-ом Docker і Render. Redis `disabled`, якщо REDIS_URL не задано.",
+        "description": "Використовується healthcheck-ом Docker і Render. Redis необов’язковий: якщо він недоступний — 200 і `degraded`. `disabled` — REDIS_URL не задано.",
         "responses": {
           "200": {
-            "description": "Усе працює",
+            "description": "Сервер працює (`degraded` — без Redis)",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Усе працює",
+                  "description": "Сервер працює (`degraded` — без Redis)",
                   "type": "object",
                   "properties": {
                     "status": {
@@ -1590,11 +1590,11 @@
             }
           },
           "503": {
-            "description": "База або Redis недоступні",
+            "description": "База недоступна",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "База або Redis недоступні",
+                  "description": "База недоступна",
                   "type": "object",
                   "properties": {
                     "status": {

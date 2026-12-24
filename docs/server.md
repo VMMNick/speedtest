@@ -26,7 +26,7 @@ docker compose up -d --build   # http://localhost:8080
 | GET   | `/api/results/token`                          | одноразовий токен на старті тесту (`no-store`, свій rate limit)                                                    |
 | POST  | `/api/results`                                | зберегти результат: заголовок `x-result-token`, JSON Schema, **зайві поля → 400** (напр. IP), CHECK-обмеження в БД |
 | GET   | `/api/results/stats?days=30`                  | кількість, середні швидкості, медіанний пінг                                                                       |
-| GET   | `/api/health`                                 | стан БД і Redis (503, якщо щось недоступне)                                                                        |
+| GET   | `/api/health`                                 | стан БД і Redis: 503 без бази, 200 і `degraded` без Redis (сервер працює далі)                                     |
 | GET   | `/api/analytics/providers?days=&city=`        | рейтинг провайдерів: медіана й P90 download, медіани upload і пінгу                                                |
 | GET   | `/api/analytics/cities?days=`                 | міста для фільтра                                                                                                  |
 | GET   | `/api/analytics/heatmap?days=&tz=&isp=&city=` | медіана download за днем тижня × годиною в часовому поясі клієнта                                                  |

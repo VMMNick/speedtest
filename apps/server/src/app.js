@@ -83,10 +83,12 @@ export async function buildApp({ config, repo = memoryRepository(), redis = unde
       tags: [TAGS.service],
       operationId: 'getHealth',
       summary: 'Стан сервера, бази й Redis',
-      description: 'Використовується healthcheck-ом Docker і Render. Redis `disabled`, якщо REDIS_URL не задано.',
+      description:
+        'Використовується healthcheck-ом Docker і Render. Redis необов’язковий: якщо він недоступний — 200 і `degraded`. ' +
+        '`disabled` — REDIS_URL не задано.',
       response: {
-        200: { description: 'Усе працює', ...healthSchema },
-        503: { description: 'База або Redis недоступні', ...healthSchema },
+        200: { description: 'Сервер працює (`degraded` — без Redis)', ...healthSchema },
+        503: { description: 'База недоступна', ...healthSchema },
       },
     },
   };
@@ -103,8 +105,9 @@ export async function buildApp({ config, repo = memoryRepository(), redis = unde
       db: await check(() => repo.ping()),
       redis: redis ? await check(() => redis.ping()) : 'disabled',
     };
+    // 503 лише без бази: без Redis сервер працює далі, і перезапускати його немає сенсу
     const healthy = status.db === 'ok' && status.redis !== 'error';
-    return reply.code(healthy ? 200 : 503).send({ status: healthy ? 'ok' : 'degraded', ...status });
+    return reply.code(status.db === 'ok' ? 200 : 503).send({ status: healthy ? 'ok' : 'degraded', ...status });
   });
 
   if (config.staticDir) {
